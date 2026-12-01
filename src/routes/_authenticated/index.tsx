@@ -62,7 +62,7 @@ const erpVars: React.CSSProperties = {
 };
 
 function Inicio() {
-  const { bodegaId, bodega, isGlobal } = useActiveBodega();
+  const { bodegaId, bodega, isGlobal, isLoading: loadingBodegas, isError: errorBodegas, error: bodegasErrorMsg, retryBodegas } = useActiveBodega();
   const fn = useServerFn(getDashboard);
   const fnG = useServerFn(getComparativaCentros);
   const q = useQuery({
@@ -93,7 +93,56 @@ function Inicio() {
   if (!bodegaId) {
     return (
       <div className="erp-shell min-h-screen" style={erpVars}>
-        <div className="p-6 text-sm" style={{ color: "var(--erp-text-muted)" }}>Cargando bodega…</div>
+        <div className="p-6 text-sm space-y-3" style={{ color: "var(--erp-text-muted)" }}>
+          {loadingBodegas ? (
+            <div>Cargando bodega…</div>
+          ) : errorBodegas ? (
+            <div role="alert" className="space-y-2">
+              <div style={{ color: "var(--erp-danger)" }}>
+                No se pudieron cargar los centros: {bodegasErrorMsg ?? "error desconocido"}.
+              </div>
+              <button
+                type="button"
+                onClick={() => void retryBodegas()}
+                className="inline-flex items-center h-8 px-3 rounded-md border text-[13px] bg-white"
+                style={{ borderColor: "var(--erp-border-strong)", color: "var(--erp-text)" }}
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div>No hay ningún centro disponible para tu usuario.</div>
+              <button
+                type="button"
+                onClick={() => void retryBodegas()}
+                className="inline-flex items-center h-8 px-3 rounded-md border text-[13px] bg-white"
+                style={{ borderColor: "var(--erp-border-strong)", color: "var(--erp-text)" }}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (q.isError) {
+    return (
+      <div className="erp-shell min-h-screen" style={erpVars}>
+        <div className="p-6 text-sm space-y-2" role="alert">
+          <div style={{ color: "var(--erp-danger)" }}>
+            Error al cargar el panel de control: {q.error instanceof Error ? q.error.message : "error de conexión"}.
+          </div>
+          <button
+            type="button"
+            onClick={() => void q.refetch()}
+            className="inline-flex items-center h-8 px-3 rounded-md border text-[13px] bg-white"
+            style={{ borderColor: "var(--erp-border-strong)", color: "var(--erp-text)" }}
+          >
+            Reintentar
+          </button>
+        </div>
       </div>
     );
   }

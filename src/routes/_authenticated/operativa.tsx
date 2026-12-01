@@ -49,7 +49,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 function OperativaPage() {
-  const { bodegaId, bodega, isGlobal } = useActiveBodega();
+  const { bodegaId, bodega, isGlobal, isLoading: loadingBodegas, isError: errorBodegas, error: bodegasErrorMsg, retryBodegas } = useActiveBodega();
   const fn = useServerFn(getOperativaCentro);
   const q = useQuery({
     queryKey: ["operativa-centro", bodegaId],
@@ -58,7 +58,25 @@ function OperativaPage() {
     staleTime: 15_000,
   });
 
-  if (!bodegaId) return <div className="p-6 text-muted-foreground">Cargando…</div>;
+  if (!bodegaId) {
+    if (loadingBodegas) return <div className="p-6 text-muted-foreground">Cargando centros…</div>;
+    return (
+      <div className="p-6 space-y-2 text-sm" role={errorBodegas ? "alert" : undefined}>
+        <div className={errorBodegas ? "text-destructive" : "text-muted-foreground"}>
+          {errorBodegas
+            ? `No se pudieron cargar los centros: ${bodegasErrorMsg ?? "error desconocido"}.`
+            : "No hay ningún centro disponible para tu usuario."}
+        </div>
+        <button
+          type="button"
+          onClick={() => void retryBodegas()}
+          className="inline-flex items-center h-8 px-3 rounded-md border border-input bg-background text-sm hover:bg-accent"
+        >
+          Reintentar
+        </button>
+      </div>
+    );
+  }
 
   if (isGlobal) {
     return (
@@ -72,6 +90,26 @@ function OperativaPage() {
           </div>
         </div>
         <CatalogoOperacionesPanel />
+      </div>
+    );
+  }
+
+  if (q.isError) {
+    return (
+      <div className="p-4 sm:p-6 max-w-[1600px] mx-auto space-y-4">
+        <CentroHeader />
+        <div className="rounded-lg border border-destructive/40 bg-card p-5 space-y-2 text-sm" role="alert">
+          <div className="text-destructive font-medium">
+            No se pudo cargar la operativa diaria: {q.error instanceof Error ? q.error.message : "error de conexión"}.
+          </div>
+          <button
+            type="button"
+            onClick={() => void q.refetch()}
+            className="inline-flex items-center h-8 px-3 rounded-md border border-input bg-background text-sm hover:bg-accent"
+          >
+            Reintentar
+          </button>
+        </div>
       </div>
     );
   }

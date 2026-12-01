@@ -5,13 +5,21 @@ import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { listNotificaciones, marcarNotificacionesLeidas } from "@/lib/api/trabajadores.functions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useActiveBodega } from "@/hooks/use-active-bodega";
 
 /** Avisos internos de asignaciones (sin servicios externos). */
 export function NotificacionesBell() {
+  const { bodegas } = useActiveBodega();
   const fn = useServerFn(listNotificaciones);
   const leerFn = useServerFn(marcarNotificacionesLeidas);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["notificaciones"], queryFn: () => fn(), refetchInterval: 60_000 });
+  const q = useQuery({
+    queryKey: ["notificaciones"],
+    queryFn: () => fn(),
+    enabled: bodegas.length > 0,
+    retry: false,
+    refetchInterval: 60_000,
+  });
   const items = (q.data ?? []) as any[];
   const noLeidas = items.filter((n) => !n.leida);
   const [open, setOpen] = React.useState(false);

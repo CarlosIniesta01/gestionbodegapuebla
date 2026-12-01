@@ -1,12 +1,13 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Clock, LogOut, Wine, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/pendiente")({
+  ssr: false,
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) {
       throw redirect({ to: "/login", search: { redirect: "/" } });
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/pendiente")({
 
 function PendientePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState<string>("");
   const [rechazado, setRechazado] = useState(false);
 
@@ -42,8 +44,10 @@ function PendientePage() {
   }, []);
 
   const logout = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
-    navigate({ to: "/login", search: { redirect: "/" } });
+    navigate({ to: "/login", search: { redirect: "/" }, replace: true });
   };
 
   return (

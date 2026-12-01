@@ -1,4 +1,5 @@
 import { Link, Outlet, useRouterState, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Hammer,
@@ -26,6 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BodegaSwitcher } from "@/components/BodegaSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { NotificacionesBell } from "@/components/asignacion/NotificacionesBell";
+import { esRutaPublica } from "@/lib/multicentro";
 
 const NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
@@ -52,11 +54,18 @@ const NAV = [
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleLogout = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
-    navigate({ to: "/login", search: { redirect: "/" } });
+    navigate({ to: "/login", search: { redirect: "/" }, replace: true });
   };
+
+  if (esRutaPublica(pathname)) {
+    return <Outlet />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row text-foreground bg-background">

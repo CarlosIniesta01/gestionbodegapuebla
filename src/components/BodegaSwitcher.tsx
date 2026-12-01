@@ -14,6 +14,8 @@ import {
   Plus as RawPlus,
   Globe as RawGlobe,
   Building2 as RawBuilding2,
+  AlertTriangle as RawAlertTriangle,
+  RefreshCw as RawRefreshCw,
 } from "lucide-react";
 import { useActiveBodega } from "@/hooks/use-active-bodega";
 
@@ -29,6 +31,8 @@ const Check = safe(RawCheck);
 const Plus = safe(RawPlus);
 const Globe = safe(RawGlobe);
 const Building2 = safe(RawBuilding2);
+const AlertTriangle = safe(RawAlertTriangle);
+const RefreshCw = safe(RawRefreshCw);
 
 type Props = { compact?: boolean };
 
@@ -52,7 +56,11 @@ function BodegaSwitcherClient({ compact = false }: Props) {
     setViewMode,
     isGlobal,
     isLoading,
+    isFetching,
+    isError,
+    error,
     isAdminAnywhere,
+    retryBodegas,
   } = useActiveBodega();
 
   const [open, setOpen] = useState(false);
@@ -69,6 +77,7 @@ function BodegaSwitcherClient({ compact = false }: Props) {
   }, [open]);
 
   const label = (() => {
+    if (isError) return "Error al cargar centros";
     if (isLoading) return "Cargando centros…";
     if (isGlobal) return "Visión Global";
     if (bodega?.nombre) return bodega.nombre;
@@ -81,11 +90,17 @@ function BodegaSwitcherClient({ compact = false }: Props) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full h-9 px-3 inline-flex items-center justify-between gap-2 rounded-md border bg-card text-[13px] hover:bg-accent"
-        style={{ borderColor: "var(--border)" }}
+        className={`w-full h-9 px-3 inline-flex items-center justify-between gap-2 rounded-md border bg-card text-[13px] hover:bg-accent ${isError ? "border-destructive text-destructive" : ""}`}
+        style={isError ? undefined : { borderColor: "var(--border)" }}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
-          {isGlobal ? <Globe className="shrink-0" size={14} /> : <Building2 className="shrink-0" size={14} />}
+          {isError ? (
+            <AlertTriangle className="shrink-0 text-destructive" size={14} />
+          ) : isGlobal ? (
+            <Globe className="shrink-0" size={14} />
+          ) : (
+            <Building2 className="shrink-0" size={14} />
+          )}
           <span className="truncate">{label}</span>
         </span>
         <ChevronDown size={14} className="opacity-60 shrink-0" />
@@ -100,13 +115,30 @@ function BodegaSwitcherClient({ compact = false }: Props) {
             Centros
           </div>
           <div className="max-h-64 overflow-auto py-1">
-            {isLoading && (
+            {isError && (
+              <div className="px-3 py-2 space-y-2">
+                <div className="text-[12px] text-destructive">
+                  {error ?? "No se pudieron cargar los centros."}
+                </div>
+                <button
+                  type="button"
+                  disabled={isFetching}
+                  onClick={() => void retryBodegas()}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-[12px] font-medium hover:bg-accent disabled:opacity-60"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <RefreshCw size={12} className={isFetching ? "animate-spin" : ""} />
+                  {isFetching ? "Reintentando…" : "Reintentar"}
+                </button>
+              </div>
+            )}
+            {!isError && isLoading && (
               <div className="px-3 py-2 text-[12px] text-muted-foreground">Cargando…</div>
             )}
-            {!isLoading && (!bodegas || bodegas.length === 0) && (
+            {!isError && !isLoading && (!bodegas || bodegas.length === 0) && (
               <div className="px-3 py-2 text-[12px] text-muted-foreground">No tienes centros asignados.</div>
             )}
-            {!isLoading && bodegas?.map((b) => {
+            {!isError && !isLoading && bodegas?.map((b) => {
               const active = !isGlobal && b.bodega_id === bodegaId;
               return (
                 <button

@@ -128,7 +128,14 @@ function RootComponent() {
   const router = useRouter();
 
   React.useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_OUT") {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+        router.invalidate();
+        return;
+      }
       router.invalidate();
       queryClient.invalidateQueries();
     });
