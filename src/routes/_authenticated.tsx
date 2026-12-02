@@ -4,14 +4,51 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveBodega } from "@/hooks/use-active-bodega";
 import { conTiempoLimite } from "@/lib/multicentro";
 
+const CODIGOS_SESION_INVALIDA = new Set([
+  "session_not_found",
+  "session_expired",
+  "bad_jwt",
+  "invalid_jwt",
+  "user_not_found",
+  "user_banned",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+]);
+
+export function esErrorSesionInvalida(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { name?: unknown; status?: unknown; code?: unknown };
+  const name = typeof err.name === "string" ? err.name : "";
+  const status = typeof err.status === "number" ? err.status : undefined;
+  const code = typeof err.code === "string" ? err.code : "";
+
+  if (name === "AuthRetryableFetchError" || name === "AuthUnknownError") return false;
+  if (status === 0 || status === 408 || status === 429 || (status !== undefined && status >= 500)) {
+    return false;
+  }
+  if (name === "AuthSessionMissingError" || name === "AuthInvalidJwtError") return true;
+  if (code && CODIGOS_SESION_INVALIDA.has(code)) return true;
+  if (status === 401 || status === 403) return true;
+  return false;
+}
+
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data: sessData } = await conTiempoLimite(
+    const { data: sessData, error: sessError } = await conTiempoLimite(
       supabase.auth.getSession(),
       8_000,
       "Tiempo de espera agotado al comprobar la sesión.",
     );
+    if (sessError) {
+      if (esErrorSesionInvalida(sessError)) {
+        await supabase.auth.signOut();
+        throw redirect({ to: "/login", search: { redirect: location.href } });
+      }
+      throw new Error(
+        `Error temporal al comprobar tu sesión (${sessError.message || "error de conexión"}).`,
+      );
+    }
     if (!sessData.session) {
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
@@ -21,7 +58,16 @@ export const Route = createFileRoute("/_authenticated")({
       10_000,
       "No se pudo verificar tu sesión con el servidor.",
     );
-    if (error || !data.user) {
+    if (error) {
+      if (esErrorSesionInvalida(error)) {
+        await supabase.auth.signOut();
+        throw redirect({ to: "/login", search: { redirect: location.href } });
+      }
+      throw new Error(
+        `Error temporal al verificar tu sesión con el servidor (${error.message || "error de conexión"}).`,
+      );
+    }
+    if (!data.user) {
       await supabase.auth.signOut();
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
