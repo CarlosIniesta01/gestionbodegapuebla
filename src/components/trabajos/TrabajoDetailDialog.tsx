@@ -20,7 +20,7 @@ export function TrabajoDetailDialog({
   const bodegaId = centroTrabajo ?? activo;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-surface border-border max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-surface border-border max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display">{trabajoTitulo}</DialogTitle>
         </DialogHeader>

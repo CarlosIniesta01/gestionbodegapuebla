@@ -1,6 +1,6 @@
 import { calcularDosificacion } from "@/lib/dosificacion";
 import { plantillaParaOperacion, validarPlanificacion, validarRelacionesPlan, type ContextoPlanificacion, type PlanificacionGuardada } from "@/lib/plantillas-trabajo";
-import { validarMultioperacion, type MultioperacionGuardada } from "@/lib/multioperacion";
+import { proveedorDesdeCatalogo, validarMultioperacion, type MultioperacionGuardada } from "@/lib/multioperacion";
 import { validarOperacionCentro } from "./embotellado-validacion";
 
 export async function obtenerContextoPlanificacion(supabase: any, bodegaId: string): Promise<ContextoPlanificacion> {
@@ -8,8 +8,8 @@ export async function obtenerContextoPlanificacion(supabase: any, bodegaId: stri
     supabase.from("bodega_maps").select("data").eq("bodega_id", bodegaId).maybeSingle(),
     supabase.from("existencias_actuales").select("*").eq("bodega_id", bodegaId),
     supabase.from("productos_comerciales").select("id,nombre").eq("bodega_id", bodegaId),
-    supabase.from("productos").select("id,nombre,tipo,unidad,proveedor").eq("bodega_id", bodegaId).eq("activo", true),
-    supabase.from("producto_lotes").select("id,producto_id,numero_lote,estado,fecha_caducidad,unidad,cantidad_disponible").eq("bodega_id", bodegaId),
+    supabase.from("productos").select("id,nombre,tipo,unidad,proveedor,fabricante").eq("bodega_id", bodegaId).eq("activo", true),
+    supabase.from("producto_lotes").select("id,producto_id,numero_lote,estado,fecha_caducidad,unidad,cantidad_disponible,proveedor").eq("bodega_id", bodegaId),
     supabase.from("analiticas_lote").select("id,deposito_id,lote_id,parametro,valor,valor_texto,unidad,fecha").eq("bodega_id", bodegaId).order("fecha", { ascending: false }),
   ]);
   for (const r of resultados) if (r.error) throw new Error(r.error.message);
@@ -65,6 +65,6 @@ export async function prepararMultioperacion(supabase: any, bodegaId: string, op
   if (multi.productos.length && planes.every((p) => p.plantilla_id === "trasiego")) throw new Error("La plantilla de trasiego no admite adición de productos");
   return { version: 1, operaciones, productos: multi.productos.map((p) => {
     const producto = contexto.productos.find((r) => r.id === p.producto_id);
-    return { ...p, nombre: producto?.nombre ?? "", proveedor: producto?.proveedor ?? null };
+    return { ...p, nombre: producto?.nombre ?? "", proveedor: proveedorDesdeCatalogo(producto, contexto.lotes) };
   }) };
 }

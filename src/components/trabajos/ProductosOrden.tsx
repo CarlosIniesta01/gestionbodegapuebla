@@ -6,7 +6,7 @@ import { Plus, Trash2, Save } from "lucide-react";
 import { getTrabajo, getContextoPlanificacion, registrarUsoPreliminar } from "@/lib/api/trabajos.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { decimalPositivo } from "@/lib/dosificacion";
-import { validarUsoLote, type MultioperacionGuardada } from "@/lib/multioperacion";
+import { caducidadDesdeLote, construirTablaProductosOrden, validarUsoLote, type MultioperacionGuardada } from "@/lib/multioperacion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,10 +31,9 @@ export function ProductosOrden({ trabajoId }: { trabajoId: string }) {
   const [usos, setUsos] = useState<UsoValue[]>([]), [registroId, setRegistroId] = useState<string | null>(null), [saving, setSaving] = useState(false);
   if (!t) return <div className="text-sm text-muted-foreground">Cargando orden…</div>;
   if (multi?.version !== 1) return <PlanificacionResumen datos={t.datos} />;
-  const eventos = (q.data?.eventos ?? []).filter((e) => e.tipo === "b2_uso_preliminar");
+  const filas = construirTablaProductosOrden(trabajoId, multi, q.data?.eventos ?? [], contextoQ.data);
   const editable = ownQ.data === true && ["pendiente", "en_curso"].includes(t.estado);
   const update = (id: string, patch: Partial<UsoValue>) => { setRegistroId(null); setUsos((rows) => rows.map((r) => r.id === id ? { ...r, ...patch } : r)); };
-  const loteNombre = (id: string) => contextoQ.data?.lotes.find((l) => l.id === id)?.numero_lote ?? id;
   async function guardar() {
     if (!multi || !contextoQ.data) return;
     try {
@@ -58,14 +57,32 @@ export function ProductosOrden({ trabajoId }: { trabajoId: string }) {
     <div className="flex flex-wrap justify-between gap-2 text-sm"><b>Trabajo #{trabajoId.slice(0, 8)}</b><span className="text-muted-foreground">Registro preliminar · Sin consumo confirmado</span></div>
     <div className="space-y-2">{multi.operaciones.map((o) => <details key={o.operacion_id} className="border-b pb-2"><summary className="text-sm cursor-pointer">{o.codigo} · {o.nombre}</summary><div className="pt-2"><PlanificacionResumen datos={{ planificacion: o.planificacion }} /></div></details>)}</div>
     {contextoQ.isError && <div role="alert" className="text-sm text-destructive">{contextoQ.error.message}</div>}
-    <div className="max-w-full overflow-x-auto"><table className="w-full text-xs text-left"><thead className="text-muted-foreground"><tr>{["Nº trabajo / Operación", "Producto / Proveedor", "Ordenado", "Lotes / Real registrado"].map((h) => <th key={h} className="p-2 border-b">{h}</th>)}</tr></thead><tbody>{multi.productos.map((p) => {
-      const registros = eventos.flatMap((e) => ((e.meta as any)?.usos ?? []).filter((u: any) => u.linea_id === p.id).map((u: any) => ({ ...u, user_id: e.user_id, fecha: e.created_at })));
-      return <tr key={p.id} className="align-top"><td className="p-2 border-b">#{trabajoId.slice(0, 8)}<br />{multi.operaciones.find((o) => o.operacion_id === p.operacion_id)?.codigo}</td><td className="p-2 border-b font-medium">{p.nombre}<div className="font-normal text-muted-foreground">{p.proveedor ?? "—"}</div></td><td className="p-2 border-b whitespace-nowrap">{p.cantidad_prevista} {p.unidad}</td><td className="p-2 border-b">{registros.length ? registros.map((u: any, i: number) => <div key={i} className="mb-2">{loteNombre(u.lote_id)} · {u.cantidad_real} {p.unidad}<div className="text-muted-foreground">Cad.: {u.fecha_caducidad} · {new Date(u.fecha).toLocaleString("es-ES")} · Operario #{u.user_id.slice(0, 8)}</div></div>) : "Pendiente del operario"}{editable && <Button variant="ghost" size="sm" aria-label={`Añadir lote de ${p.nombre}`} onClick={() => { setRegistroId(null); setUsos((rows) => [...rows, { id: crypto.randomUUID(), linea_id: p.id, lote_id: "", cantidad: "", caducidad: "" }]); }}><Plus className="size-3 mr-1" />Lote</Button>}</td></tr>;
-    })}</tbody></table></div>
+    <div className="max-w-full overflow-x-auto"><table className="w-full text-xs text-left" aria-label="Tabla de productos de la orden"><thead className="text-muted-foreground"><tr>{["Nº de trabajo", "Producto", "Proveedor", "Cantidad prevista (kg/L)", "Lote", "Caducidad"].map((h) => <th key={h} className="p-2 border-b whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{filas.length === 0 ? <tr><td colSpan={6} className="p-3 border-b text-muted-foreground">Sin productos enológicos ordenados.</td></tr> : filas.map((f) => (
+      <tr key={f.id} className="align-top">
+        <td className="p-2 border-b whitespace-nowrap">{f.numero_trabajo}{f.operacion_codigo && <div className="text-muted-foreground">{f.operacion_codigo}</div>}</td>
+        <td className="p-2 border-b font-medium">{f.producto}</td>
+        <td className="p-2 border-b">{f.proveedor}</td>
+        <td className="p-2 border-b whitespace-nowrap">{f.cantidad_prevista}</td>
+        <td className="p-2 border-b">
+          {f.registros.length ? f.registros.map((u, i) => (
+            <div key={`${u.lote_id}-${i}`} className="mb-1.5">
+              <div className="font-medium">{u.lote} · {u.cantidad_real} {u.unidad}</div>
+              <div className="text-muted-foreground">{new Date(u.fecha).toLocaleString("es-ES")} · Operario #{u.user_id.slice(0, 8)}</div>
+            </div>
+          )) : <span className="text-muted-foreground">Pendiente del operario</span>}
+          {editable && <Button variant="ghost" size="sm" aria-label={`Añadir lote de ${f.producto}`} onClick={() => { setRegistroId(null); setUsos((rows) => [...rows, { id: crypto.randomUUID(), linea_id: f.id, lote_id: "", cantidad: "", caducidad: "" }]); }}><Plus className="size-3 mr-1" />Lote</Button>}
+        </td>
+        <td className="p-2 border-b whitespace-nowrap">
+          {f.registros.length ? f.registros.map((u, i) => (
+            <div key={`${u.lote_id}-cad-${i}`} className="mb-1.5">{u.caducidad || "—"}</div>
+          )) : <span className="text-muted-foreground">Pendiente del operario</span>}
+        </td>
+      </tr>
+    ))}</tbody></table></div>
     {usos.map((u, i) => {
       const linea = multi.productos.find((p) => p.id === u.linea_id), lote = contextoQ.data?.lotes.find((l) => l.id === u.lote_id);
       return <div key={u.id} className="border-b pb-3 space-y-2"><div className="flex justify-between gap-2 items-center"><b className="text-sm">{linea?.nombre}</b><Button variant="ghost" size="icon" aria-label={`Retirar lote pendiente ${i + 1}`} title="Retirar lote pendiente" disabled={saving} onClick={() => { setRegistroId(null); setUsos((rows) => rows.filter((r) => r.id !== u.id)); }}><Trash2 className="size-4" /></Button></div>
-        <div className="grid sm:grid-cols-3 gap-2"><div><Label>Lote utilizado</Label><Select disabled={saving} value={u.lote_id || "__none"} onValueChange={(id) => { const l = contextoQ.data?.lotes.find((r) => r.id === id); update(u.id, { lote_id: id === "__none" ? "" : id, caducidad: l?.fecha_caducidad ?? "" }); }}><SelectTrigger aria-label={`Lote utilizado ${i + 1}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none">Seleccionar lote</SelectItem>{contextoQ.data?.lotes.filter((l) => l.producto_id === linea?.producto_id).map((l) => <SelectItem key={l.id} value={l.id}>{l.numero_lote} · {l.estado}</SelectItem>)}</SelectContent></Select></div><div><Label>Cantidad real ({linea?.unidad})</Label><Input disabled={saving} aria-label={`Cantidad real ${i + 1}`} inputMode="decimal" value={u.cantidad} onChange={(e) => update(u.id, { cantidad: e.target.value })} /></div><div><Label>Caducidad verificada</Label><Input disabled={saving || !!lote?.fecha_caducidad} type="date" aria-label={`Caducidad verificada ${i + 1}`} value={u.caducidad} onChange={(e) => update(u.id, { caducidad: e.target.value })} /></div></div>
+        <div className="grid sm:grid-cols-3 gap-2"><div><Label>Lote utilizado</Label><Select disabled={saving} value={u.lote_id || "__none"} onValueChange={(id) => { const l = contextoQ.data?.lotes.find((r) => r.id === id); update(u.id, { lote_id: id === "__none" ? "" : id, caducidad: caducidadDesdeLote(l) }); }}><SelectTrigger aria-label={`Lote utilizado ${i + 1}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__none">Seleccionar lote</SelectItem>{contextoQ.data?.lotes.filter((l) => l.producto_id === linea?.producto_id).map((l) => <SelectItem key={l.id} value={l.id}>{l.numero_lote} · {l.estado}{l.fecha_caducidad ? ` · cad. ${l.fecha_caducidad}` : ""}</SelectItem>)}</SelectContent></Select></div><div><Label>Cantidad real ({linea?.unidad})</Label><Input disabled={saving} aria-label={`Cantidad real ${i + 1}`} inputMode="decimal" value={u.cantidad} onChange={(e) => update(u.id, { cantidad: e.target.value })} /></div><div><Label>Caducidad verificada</Label><Input disabled={saving || !!lote?.fecha_caducidad} type="date" aria-label={`Caducidad verificada ${i + 1}`} value={u.caducidad} onChange={(e) => update(u.id, { caducidad: e.target.value })} /></div></div>
         {lote && <div className="text-xs text-muted-foreground">Disponible: {lote.cantidad_disponible} {lote.unidad} · {lote.estado}</div>}
       </div>;
     })}
