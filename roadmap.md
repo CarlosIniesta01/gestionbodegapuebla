@@ -1,5 +1,11 @@
 # Vinea Control — Roadmap
 
+## B2 — Importación Excel del Almacén Enológico
+- [ ] Plantilla Excel y entrada por archivo/pegado, con validación y vista previa por centro.
+- [ ] Altas, catálogo y regularización explícita mediante una operación transaccional e idempotente, conservando RLS e históricos.
+- [ ] Historial auditable e integración con los productos/lotes existentes de B2.
+- [ ] Pruebas aisladas sin datos ficticios persistentes y comprobación de integridad.
+
 ## Alta de usuarios — solicitud actual
 - [x] Invitaciones por correo desde Usuarios con centro y rol; reutiliza cuentas, no exige cuenta de Lovable ni altera perfiles o contraseñas existentes. Enlace de correo para acceso posterior.
 - [x] Pendientes sin membership hasta sesión propia y correo verificado; RPC atómica, roles por centro, RLS para administradores y auditoría. Accesos existentes conservados, sin reactivar revocados por invitación.
