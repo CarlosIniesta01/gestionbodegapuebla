@@ -14,14 +14,25 @@ import { ProductosTab } from "@/components/admin/ProductosTab";
 import { StockTab } from "@/components/admin/StockTab";
 import { listLotes, listConsumos, listStockPorProducto } from "@/lib/api/lotes.functions";
 import { listProductos } from "@/lib/api/productos.functions";
+import { Button } from "@/components/ui/button";
+import { ImportarAlmacenDialog } from "@/components/admin/ImportarAlmacenDialog";
 
 export const Route = createFileRoute("/_authenticated/almacen")({
-  head: () => ({ meta: [{ title: "Almacén enológico · Vinea Control" }] }),
+  head: () => ({ meta: [
+    { title: "Almacén enológico · Vinea Control" },
+    { name: "description", content: "Productos enológicos, lotes, stock e importaciones auditadas por centro en Vinea Control." },
+    { property: "og:title", content: "Almacén enológico · Vinea Control" },
+    { property: "og:description", content: "Catálogo y lotes enológicos con importación Excel y trazabilidad por centro." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: AlmacenPage,
 });
 
 function AlmacenPage() {
-  const { bodegaId, bodega, isLoading } = useActiveBodega();
+  const { bodegaId, bodega, bodegas, isLoading } = useActiveBodega();
+  const [importOpen, setImportOpen] = React.useState(false);
+  const canImport = bodegas.some((m) => m.bodega_id === bodegaId && m.role_key === "admin");
 
   if (isLoading) return <div className="p-6 text-muted-foreground">Cargando…</div>;
   if (!bodegaId) return <div className="p-6 text-muted-foreground">No tienes acceso a ninguna bodega.</div>;
@@ -37,6 +48,9 @@ function AlmacenPage() {
           Productos, lotes, consumos y trazabilidad de {bodega?.nombre ?? "la bodega"}.
         </p>
       </div>
+
+      {canImport && <div className="mb-6"><Button variant="outline" onClick={() => setImportOpen(true)}><Package className="size-4 mr-2" />Importar Excel</Button></div>}
+      {canImport && importOpen && <ImportarAlmacenDialog key={bodegaId} bodegaId={bodegaId} centro={bodega?.nombre ?? ""} open={importOpen} onOpenChange={setImportOpen} />}
 
       <Tabs defaultValue="resumen" className="w-full">
         <TabsList className="grid grid-cols-2 md:grid-cols-5 w-full md:w-auto">

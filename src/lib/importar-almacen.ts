@@ -14,7 +14,10 @@ export const filaAlmacenSchema = z.object({
 }).superRefine((f, ctx) => {
   if (f.lote && f.cantidad === null) ctx.addIssue({ code: "custom", message: "Cantidad disponible obligatoria para el lote" });
   if (!f.lote && (f.cantidad !== null || f.caducidad)) ctx.addIssue({ code: "custom", message: "Cantidad o caducidad sin lote" });
-  if (f.caducidad && (!/^\d{4}-\d{2}-\d{2}$/.test(f.caducidad) || new Date(f.caducidad).toISOString().slice(0, 10) !== f.caducidad)) ctx.addIssue({ code: "custom", message: "Fecha de caducidad no válida" });
+  if (f.caducidad) {
+    const date = new Date(f.caducidad);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.caducidad) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== f.caducidad) ctx.addIssue({ code: "custom", message: "Fecha de caducidad no válida" });
+  }
   if (f.minimo !== null && f.critico !== null && f.critico > f.minimo) ctx.addIssue({ code: "custom", message: "Stock crítico superior al mínimo" });
 });
 export type FilaAlmacen = z.infer<typeof filaAlmacenSchema>;
