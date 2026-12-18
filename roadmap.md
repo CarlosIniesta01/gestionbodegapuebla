@@ -1,10 +1,10 @@
 # Vinea Control — Roadmap
 
 ## B2 — Importación Excel del Almacén Enológico
-- [ ] Plantilla Excel y entrada por archivo/pegado, con validación y vista previa por centro.
-- [ ] Altas, catálogo y regularización explícita mediante una operación transaccional e idempotente, conservando RLS e históricos.
-- [ ] Historial auditable e integración con los productos/lotes existentes de B2.
-- [ ] Pruebas aisladas sin datos ficticios persistentes y comprobación de integridad.
+- [x] Plantilla Excel y entrada por archivo/pegado, con validación y vista previa por centro; navegador autenticado comprueba descarga, pegado, archivo e historial sin guardar.
+- [x] Altas, catálogo y regularización explícita mediante una operación transaccional e idempotente, conservando RLS e históricos; permisos actuales del administrador del centro.
+- [x] Historial auditable e integración con los productos/lotes existentes de B2.
+- [x] Pruebas aisladas de rollback completo, duplicados, identidad por código/nombre, permisos, catálogo y regularizaciones. Integridad confirmada: 6 centros, 22 membresías, 24 movimientos, 2.118.956 L, 5 trabajos, 278 auditorías y cero productos/lotes/importaciones persistentes.
 
 ## Alta de usuarios — solicitud actual
 - [x] Invitaciones por correo desde Usuarios con centro y rol; reutiliza cuentas, no exige cuenta de Lovable ni altera perfiles o contraseñas existentes. Enlace de correo para acceso posterior.

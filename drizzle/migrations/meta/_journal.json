@@ -64,6 +64,13 @@
       "when": 1796367779649,
       "tag": "0008_b2_importacion_almacen_transaccional",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797579012911,
+      "tag": "0009_b2_importacion_almacen_identidades",
+      "breakpoints": true
     }
   ]
 }

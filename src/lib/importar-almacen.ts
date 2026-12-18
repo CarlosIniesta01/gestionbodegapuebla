@@ -22,7 +22,8 @@ export const filaAlmacenSchema = z.object({
 });
 export type FilaAlmacen = z.infer<typeof filaAlmacenSchema>;
 export type ModoAlmacen = z.infer<typeof modoAlmacen>;
-export type VistaAlmacen = { filas: { fila: number; codigo: string; nombre: string; lote: string; producto: string; accion: string; anterior: Record<string, unknown> | null; previsto: Record<string, unknown> | null; error: string | null }[]; huella: string; repetida: boolean; aplicada?: boolean };
+type ValorAlmacen = string | number | boolean | null | { [key: string]: ValorAlmacen } | ValorAlmacen[];
+export type VistaAlmacen = { filas: { fila: number; codigo: string; nombre: string; lote: string; producto: string; accion: string; anterior: Record<string, ValorAlmacen> | null; previsto: Record<string, ValorAlmacen> | null; error: string | null }[]; huella: string; repetida: boolean; aplicada?: boolean };
 const normal = (s: unknown) => String(s ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function numeroAlmacen(v: unknown): number | null {

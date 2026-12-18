@@ -49,6 +49,7 @@ async function counts() {
 beforeAll(async () => {
   db = new PGlite(); await db.exec(setup);
   await db.exec(readFileSync(new URL("../../drizzle/migrations/0008_b2_importacion_almacen_transaccional.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../drizzle/migrations/0009_b2_importacion_almacen_identidades.sql", import.meta.url), "utf8"));
 }, 30000);
 beforeEach(async () => { await db.exec(`BEGIN; SET "test.user"='${admin}'; SET ROLE authenticated;`); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
@@ -68,7 +69,7 @@ describe("Importación transaccional en base aislada", () => {
     await db.exec("UPDATE producto_lotes SET cantidad_disponible=10");
     expect((await call([...rows].reverse())).repetida).toBe(true);
     expect((await call(rows, "inicial", true, "vieja")).aplicada).toBe(false);
-    expect((await db.query("SELECT cantidad_disponible::float cantidad FROM producto_lotes")).rows.map((r) => r["cantidad"])).toEqual([10, 10]);
+    expect((await db.query<{ cantidad: number }>("SELECT cantidad_disponible::float cantidad FROM producto_lotes")).rows.map((r) => r.cantidad)).toEqual([10, 10]);
     expect(await counts()).toEqual({ productos: 1, lotes: 2, importaciones: 1 });
   });
   it("identifica código y lote existentes sin duplicarlos", async () => {
@@ -87,9 +88,12 @@ describe("Importación transaccional en base aislada", () => {
     const p = await call([f, { ...f, fila: 3, lote: "LOT-02", nombre: "Otro nombre" }]);
     expect(p.filas[1]?.error).toContain("contradictorios");
   });
+  it("rechaza un mismo producto con varios códigos en un archivo", async () => {
+    await expect(call([f, { ...f, fila: 3, codigo: "BEN-02", lote: "LOT-02" }])).rejects.toThrow("varios códigos");
+  });
   it("actualiza catálogo sin tocar cantidad inicial ni disponible", async () => {
     await apply(); await apply([{ ...f, nombre: "Bentonita actualizada" }], "catalogo");
-    expect((await db.query("SELECT nombre FROM productos")).rows[0]?.["nombre"]).toBe("Bentonita actualizada");
+    expect((await db.query<{ nombre: string }>("SELECT nombre FROM productos")).rows[0]?.nombre).toBe("Bentonita actualizada");
     expect((await db.query("SELECT cantidad_inicial::float inicial,cantidad_disponible::float disponible FROM producto_lotes")).rows[0]).toEqual({ inicial: 50, disponible: 50 });
   });
   it("no sobrescribe cantidades en alta inicial ni actualización de catálogo", async () => {
@@ -105,7 +109,7 @@ describe("Importación transaccional en base aislada", () => {
     expect(h?.detalle[0]?.anterior?.["lote"]).toMatchObject({ cantidad_disponible: 50 });
     expect(h?.detalle[0]?.previsto?.["lote"]).toMatchObject({ cantidad_disponible: 35 });
     await db.exec("RESET ROLE");
-    expect((await db.query("SELECT count(*)::int n FROM auditoria WHERE tabla='importaciones_almacen'")).rows[0]?.["n"]).toBe(2);
+    expect((await db.query<{ n: number }>("SELECT count(*)::int n FROM auditoria WHERE tabla='importaciones_almacen'")).rows[0]?.n).toBe(2);
   });
   it("exige motivo al confirmar una regularización", async () => {
     await apply(); const rows = [{ ...f, cantidad: 35 }]; const p = await call(rows, "regularizacion");
@@ -131,7 +135,7 @@ describe("Importación transaccional en base aislada", () => {
   });
   it("rechaza filas de otro centro y no amplía RLS", async () => {
     expect((await call([{ ...f, centro: "Centro B" }])).filas[0]?.error).toContain("Centro diferente");
-    expect((await db.query("SELECT count(*)::int n FROM pg_policies WHERE tablename='productos'")).rows[0]?.["n"]).toBe(3);
+    expect((await db.query<{ n: number }>("SELECT count(*)::int n FROM pg_policies WHERE tablename='productos'")).rows[0]?.n).toBe(3);
   });
   it("mantiene historial inmutable para los usuarios", async () => {
     await apply(); await expect(db.exec("UPDATE importaciones_almacen SET motivo='alterado'")).rejects.toThrow("permission denied");
@@ -145,9 +149,9 @@ describe("Importación transaccional en base aislada", () => {
   });
   it("los productos importados son el catálogo existente consumido por B2", async () => {
     await apply();
-    const productos = (await db.query<{ id: string; nombre: string; proveedor: string; unidad: string }>("SELECT id,nombre,proveedor,unidad FROM productos")).rows;
+    const productos = (await db.query<{ id: string; nombre: string; proveedor: string; unidad: string; tipo: string }>("SELECT id,nombre,proveedor,unidad,tipo FROM productos")).rows;
     const p = productos[0]; if (!p) throw new Error("Producto no creado");
-    const rows = construirTablaProductosOrden({ numero: "B2-01", productos: [{ id: "linea", operacion_id: "op", producto_id: p.id, cantidad_prevista: 10, unidad: "kg" }], catalogo: productos, lotes: [], usos: [] });
-    expect(rows[0]).toMatchObject({ producto: "Bentonita", proveedor: "Enartis", cantidad_prevista: 10 });
+    const rows = construirTablaProductosOrden("B2-01", { version: 1, operaciones: [], productos: [{ id: "linea", operacion_id: "op", producto_id: p.id, cantidad_prevista: 10, unidad: "kg", nombre: p.nombre, proveedor: null }] }, [], { productos, lotes: [] });
+    expect(rows[0]).toMatchObject({ producto: "Bentonita", proveedor: "Enartis", cantidad_prevista: "10 kg" });
   });
 });
